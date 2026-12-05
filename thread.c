@@ -50,7 +50,6 @@ void thread_create(void (*entry)(void *arg), void *arg) {
     TCB[i].status   = THREAD_RUNNING;   // new thread takes the CPU
     current_idx = i;
     ctx_start(&TCB[old].sp, (char*)TCB[i].stack + STACK_SIZE);
-
     // Step 4: we get here when some thread switches back to us
 
     /* Student's code ends here. */
@@ -58,17 +57,33 @@ void thread_create(void (*entry)(void *arg), void *arg) {
 
 void thread_yield() {
     /* Student's code goes here (Cooperative Threads). */
+    // 1. find the next READY thread, round-robin
+    int next = -1;
+    for (int k = 1; k < 32; k++) {
+        int j = (current_idx + k) % 32;
+        if (TCB[j].status == THREAD_READY) {next = j; break; }
+    }
+    // 2. nobody else can run 
+    if (next == -1) {
+        if (TCB[current_idx].status == THREAD_TERMINATED) _end();
+        return;
+    }
+    // 3. switch
+    int old = current_idx;
+    if (TCB[old].status == THREAD_RUNNING) TCB[old].status = THREAD_READY;
+    TCB[next].status = THREAD_RUNNING;
+    current_idx = next;
+    ctx_switch(&TCB[old].sp, TCB[current_idx].sp);
+
+    // TODO (milestone 3): free terminated threads
 
     /* Student's code ends here. */
 }
 
 void thread_exit() {
     /* Student's code goes here (Cooperative Threads). */
-    int old = current_idx;
-    TCB[old].status = THREAD_TERMINATED;
-    TCB[0].status = THREAD_RUNNING;
-    current_idx = 0;
-    ctx_switch(&TCB[old].sp, TCB[0].sp);
+    TCB[current_idx].status = THREAD_TERMINATED;
+    thread_yield();
     /* Student's code ends here. */
 }
 
@@ -158,14 +173,21 @@ int main_pc() {
      * last exited thread should then call _end() when running thread_exit(). */
 }
 
-void child(void* arg) {
-    printf("child says %d\n\r", *(int*)arg);
+void worker(void* arg) {
+    for (int k = 0; k < 3; k++) {
+        printf("thread %d, round %d\n\r", *(int*)arg, k);
+        thread_yield();
+    }
 }
 
 int main() {
     thread_init();
-    int x = 42;
-    thread_create(child, &x);
-    printf("main is back\n\r");
-    _end();
+    int a = 1, b = 2;
+    thread_create(worker, &a);
+    thread_create(worker, &b);
+    for (int k = 0; k < 3; k++) {
+        printf("main, round %d\n\r", k);
+        thread_yield();
+    }
+    thread_exit();
 }
