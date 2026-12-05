@@ -11,23 +11,47 @@
 
 /* Student's code goes here (Cooperative Threads). */
 /* Define the TCB and helper functions (if needed) for cooperative threads. */
+struct thread TCB[32]; // Thread Control Block
+int current_idx;
 
 /* Student's code ends here. */
 
 void thread_init() {
     /* Student's code goes here (Cooperative Threads). */
-
+    TCB[0].id = 0;
+    TCB[0].status = THREAD_RUNNING;
+    current_idx = 0;
     /* Student's code ends here. */
 }
 
 void ctx_entry() {
     /* Student's code goes here (Cooperative Threads). */
-
+    TCB[current_idx].entry(TCB[current_idx].arg);
+    thread_exit();
     /* Student's code ends here. */
 }
 
 void thread_create(void (*entry)(void *arg), void *arg) {
     /* Student's code goes here (Cooperative Threads). */
+    // 1. find free slot
+    int i;
+    for (i = 1; i < 32; i++) {
+        if (TCB[i].status == THREAD_UNUSED) break;
+    }
+    // 2. fill it in
+    TCB[i].id = i;
+    TCB[i].entry = entry;               // store the function pointer
+    TCB[i].arg   = arg;
+    TCB[i].stack = malloc(STACK_SIZE);
+    TCB[i].status = THREAD_READY;
+    // 3. switch to a new thread
+    int old = current_idx;
+    TCB[old].status = THREAD_READY;
+    TCB[i].status   = THREAD_RUNNING;   // new thread takes the CPU
+    current_idx = i;
+    ctx_start(&TCB[old].sp, (char*)TCB[i].stack + STACK_SIZE);
+
+    // Step 4: we get here when some thread switches back to us
 
     /* Student's code ends here. */
 }
@@ -40,7 +64,11 @@ void thread_yield() {
 
 void thread_exit() {
     /* Student's code goes here (Cooperative Threads). */
-
+    int old = current_idx;
+    TCB[old].status = THREAD_TERMINATED;
+    TCB[0].status = THREAD_RUNNING;
+    current_idx = 0;
+    ctx_switch(&TCB[old].sp, TCB[0].sp);
     /* Student's code ends here. */
 }
 
@@ -105,7 +133,7 @@ void consume(void *arg) {
     }
 }
 
-int main() {
+int main_pc() {
     thread_init();
     cv_init(&nonfull);
     cv_init(&nonempty);
@@ -128,4 +156,16 @@ int main() {
      * If the main thread is not the last, thread_exit() will switch the context
      * to another thread. Later, when all threads have called thread_exit(), the
      * last exited thread should then call _end() when running thread_exit(). */
+}
+
+void child(void* arg) {
+    printf("child says %d\n\r", *(int*)arg);
+}
+
+int main() {
+    thread_init();
+    int x = 42;
+    thread_create(child, &x);
+    printf("main is back\n\r");
+    _end();
 }

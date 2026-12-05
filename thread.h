@@ -1,16 +1,21 @@
 /* Student's code goes here (Cooperative Threads). */
 enum thread_status {
-	THREAD_RUNNING,
+    THREAD_UNUSED,  // slot is empty, can be reused
+	THREAD_RUNNING,  // is on the CPU right now
     /* Define the various possible status of a thread. */
+    THREAD_READY,  // can run, waiting for its turn
+    THREAD_TERMINATED, // finished, stack not freed yet
 
 };
 
 struct thread {
     int id;
-    void* sp;
+    void* sp;  // saved stack pointer
     enum thread_status status;
     /* Define the data structure for thread control block. */
-
+    void (*entry)(void *arg); // function to run
+    void *arg;  // argument for that function
+    void *stack;  // what malloc returned, for free() later
 };
 
 struct cv {
