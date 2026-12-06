@@ -1,10 +1,13 @@
 /* Student's code goes here (Cooperative Threads). */
+#define MAX_THREADS 1024
+
 enum thread_status {
     THREAD_UNUSED,  // slot is empty, can be reused
 	THREAD_RUNNING,  // is on the CPU right now
     /* Define the various possible status of a thread. */
     THREAD_READY,  // can run, waiting for its turn
     THREAD_TERMINATED, // finished, stack not freed yet
+    THREAD_WAITING,
 
 };
 
@@ -20,7 +23,8 @@ struct thread {
 
 struct cv {
     /* Define the data structure for conditional variables. */
-
+    int waiting[MAX_THREADS];  // slot numbers of waiting thread
+    int head, tail, count;
 };
 /* Student's code ends here. */
 
